@@ -1,0 +1,231 @@
+# Multi-stage build for production deployment
+FROM node:20-alpine AS frontend-builder
+
+WORKDIR /app
+
+# Copy frontend package files
+COPY package*.json ./
+
+# Install frontend dependencies
+RUN npm ci --only=production
+
+# Copy frontend source
+COPY . .
+
+# Build frontend
+RUN npm run build
+
+# Backend builder stage
+FROM node:20-alpine AS backend-builder
+
+WORKDIR /app
+
+# Copy backend package files
+COPY server/package*.json ./
+
+# Install backend dependencies
+RUN npm ci --only=production
+
+# Copy backend source
+COPY server/ .
+
+# Production stage
+FROM node:20-alpine AS production
+
+WORKDIR /app
+
+# Install nginx and curl for health checks
+RUN apk add --no-cache nginx curl
+
+# Copy backend from builder
+COPY --from=backend-builder /app ./backend
+
+# Copy frontend build from builder
+COPY --from=frontend-builder /app/dist ./frontend
+
+# Create nginx configuration
+RUN mkdir -p /etc/nginx/http.d && \
+    echo 'server { \
+    listen 80; \
+    server_name _; \
+    root /app/frontend; \
+    index index.html; \
+    \
+    # Frontend routes \
+    location / { \
+        try_files $uri $uri/ /index.html; \
+        add_header Cache-Control "no-cache, no-store, must-revalidate"; \
+        add_header Pragma "no-cache"; \
+        add_header Expires "0"; \
+    } \
+    \
+    # Static assets with caching \
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2)$ { \
+        expires 1y; \
+        add_header Cache-Control "public, immutable"; \
+    } \
+    \
+    # API routes \
+    location /api/ { \
+        proxy_pass http://localhost:3001; \
+        proxy_http_version 1.1; \
+        proxy_set_header Upgrade $http_upgrade; \
+        proxy_set_header Connection "upgrade"; \
+        proxy_set_header Host $host; \
+        proxy_set_header X-Real-IP $remote_addr; \
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; \
+        proxy_set_header X-Forwarded-Proto $scheme; \
+        proxy_cache_bypass $http_upgrade; \
+        proxy_read_timeout 300s; \
+        proxy_connect_timeout 75s; \
+    } \
+    \
+    # WebSocket routes \
+    location /socket.io/ { \
+        proxy_pass http://localhost:3001; \
+        proxy_http_version 1.1; \
+        proxy_set_header Upgrade $http_upgrade; \
+        proxy_set_header Connection "upgrade"; \
+        proxy_set_header Host $host; \
+        proxy_set_header X-Real-IP $remote_addr; \
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; \
+        proxy_set_header X-Forwarded-Proto $scheme; \
+        proxy_cache_bypass $http_upgrade; \
+        proxy_read_timeout 300s; \
+        proxy_connect_timeout 75s; \
+    } \
+    \
+    # Health check endpoint \
+    location /health { \
+        access_log off; \
+        return 200 "healthy\n"; \
+        add_header Content-Type text/plain; \
+    } \
+}' > /etc/nginx/http.d/default.conf
+
+# Remove default nginx config
+RUN rm -f /etc/nginx/nginx.conf
+
+# Create new nginx main config
+RUN echo 'user nginx; \
+worker_processes auto; \
+error_log /var/log/nginx/error.log warn; \
+pid /var/run/nginx.pid; \
+\
+events { \
+    worker_connections 1024; \
+    use epoll; \
+    multi_accept on; \
+} \
+\
+http { \
+    include /etc/nginx/mime.types; \
+    default_type application/octet-stream; \
+    \
+    log_format main "$remote_addr - $remote_user [$time_local] \"$request\" " \
+                    "$status $body_bytes_sent \"$http_referer\" " \
+                    "\"$http_user_agent\" \"$http_x_forwarded_for\""; \
+    \
+    access_log /var/log/nginx/access.log main; \
+    \
+    sendfile on; \
+    tcp_nopush on; \
+    tcp_nodelay on; \
+    keepalive_timeout 65; \
+    types_hash_max_size 2048; \
+    client_max_body_size 10M; \
+    \
+    gzip on; \
+    gzip_vary on; \
+    gzip_min_length 1024; \
+    gzip_comp_level 6; \
+    gzip_types \
+        text/plain \
+        text/css \
+        text/xml \
+        text/javascript \
+        application/json \
+        application/javascript \
+        application/xml+rss \
+        application/atom+xml \
+        image/svg+xml; \
+    \
+    include /etc/nginx/http.d/*.conf; \
+}' > /etc/nginx/nginx.conf
+
+# Create startup script
+RUN echo '#!/bin/sh \
+echo "🚀 Starting Kaption.live Production Server..." \
+echo "🔧 Environment: $NODE_ENV" \
+echo "🌍 Port: $PORT" \
+\
+# Start backend in background \
+echo "⚙️  Starting backend server..." \
+cd /app/backend && node index.js & \
+BACKEND_PID=$! \
+\
+# Wait for backend to start \
+echo "⏳ Waiting for backend to start..." \
+sleep 5 \
+\
+# Test backend health \
+if curl -f http://localhost:3001/api/health > /dev/null 2>&1; then \
+    echo "✅ Backend health check passed" \
+else \
+    echo "❌ Backend health check failed" \
+    exit 1 \
+fi \
+\
+# Start nginx \
+echo "🌐 Starting nginx..." \
+nginx -t && nginx -g "daemon off;" & \
+NGINX_PID=$! \
+\
+# Wait for any process to exit \
+wait -n \
+\
+# Exit with status of process that exited first \
+exit $?' > /start.sh && chmod +x /start.sh
+
+# Health check script
+RUN echo '#!/bin/sh \
+# Check if nginx is running \
+if ! pgrep nginx > /dev/null; then \
+    echo "❌ Nginx not running" \
+    exit 1 \
+fi \
+\
+# Check if backend is running \
+if ! pgrep node > /dev/null; then \
+    echo "❌ Backend not running" \
+    exit 1 \
+fi \
+\
+# Check backend API \
+if ! curl -f http://localhost:3001/api/health > /dev/null 2>&1; then \
+    echo "❌ Backend API not responding" \
+    exit 1 \
+fi \
+\
+# Check frontend \
+if ! curl -f http://localhost:80/health > /dev/null 2>&1; then \
+    echo "❌ Frontend not responding" \
+    exit 1 \
+fi \
+\
+echo "✅ All services healthy" \
+exit 0' > /healthcheck.sh && chmod +x /healthcheck.sh
+
+# Set environment defaults
+ENV NODE_ENV=production
+ENV PORT=80
+
+# Expose port
+EXPOSE 80
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD /healthcheck.sh
+
+# Start the application
+CMD ["/start.sh"]

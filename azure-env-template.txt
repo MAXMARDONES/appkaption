@@ -1,0 +1,48 @@
+# KAPTION.LIVE - AZURE ENVIRONMENT VARIABLES TEMPLATE
+# Copy these values and replace with your actual credentials
+
+# ===== AZURE SPEECH SERVICE =====
+AZURE_SPEECH_KEY=your_azure_speech_key_here
+AZURE_SPEECH_KEY_2=your_azure_speech_key_2_here
+AZURE_SPEECH_REGION=eastus
+AZURE_SPEECH_ENDPOINT=https://eastus.api.cognitive.microsoft.com/
+
+# ===== SUPABASE =====
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key_here
+SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key_here
+
+# ===== STRIPE =====
+STRIPE_SECRET_KEY=sk_live_or_test_your_stripe_secret_key_here
+VITE_STRIPE_PUBLISHABLE_KEY=pk_live_or_test_your_stripe_publishable_key_here
+STRIPE_WEBHOOK_SECRET=whsec_your_stripe_webhook_secret_here
+
+# ===== SYSTEM =====
+JWT_SECRET=generate_random_32_character_secret_here
+NODE_ENV=production
+PORT=80
+WEBSITES_PORT=80
+VITE_APP_URL=https://your-app-name.azurewebsites.net
+
+# ===== HOW TO GET THESE VALUES =====
+#
+# AZURE SPEECH SERVICE:
+# 1. Go to Azure Portal → Create Resource → Speech Service
+# 2. Copy the Key 1, Key 2, Region, and Endpoint
+#
+# SUPABASE:
+# 1. Go to your Supabase project → Settings → API
+# 2. Copy URL, anon public key, and service_role key
+#
+# STRIPE:
+# 1. Go to Stripe Dashboard → Developers → API Keys
+# 2. Copy publishable key and secret key
+# 3. For webhooks: Developers → Webhooks → Add endpoint
+#    - URL: https://your-app.azurewebsites.net/api/stripe/webhook
+#    - Events: checkout.session.completed
+#
+# JWT_SECRET:
+# Generate with: openssl rand -base64 32
+#
+# VITE_APP_URL:
+# Your Azure App Service URL (will be provided after deployment)
