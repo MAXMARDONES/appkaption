@@ -113,7 +113,10 @@ export default function MasterSession({}: MasterSessionProps) {
     try {
       console.log('🔌 [MASTER] Initializing WebSocket connection...')
       
-      const newSocket = io('http://localhost:3001', {
+      const serverUrl = import.meta.env.PROD 
+        ? window.location.origin 
+        : 'http://localhost:3001'
+      const newSocket = io(serverUrl, {
         transports: ['websocket'],
         reconnection: true,
         reconnectionAttempts: 5,

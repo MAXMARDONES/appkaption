@@ -132,7 +132,10 @@ export default function MobileSession({}: MobileSessionProps) {
     
     // Connect to WebSocket
     console.log('🔌 [MOBILE] Connecting to WebSocket...')
-    const newSocket = io('http://localhost:3001', {
+    const serverUrl = import.meta.env.PROD 
+      ? window.location.origin 
+      : 'http://localhost:3001'
+    const newSocket = io(serverUrl, {
       transports: ['websocket']
     })
     

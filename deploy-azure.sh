@@ -169,7 +169,7 @@ echo "    JWT_SECRET=\"\$(openssl rand -base64 32)\" \\"
 echo "    NODE_ENV=\"production\" \\"
 echo "    PORT=\"80\" \\"
 echo "    WEBSITES_PORT=\"80\" \\"
-echo "    VITE_APP_URL=\"https://$WEB_APP_NAME.azurewebsites.net\""
+echo "    VITE_APP_URL=\"https://app.kaption.live\""
 echo ""
 
 # Step 10: Final status

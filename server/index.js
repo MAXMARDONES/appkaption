@@ -23,7 +23,7 @@ const httpServer = createServer(app)
 const io = new Server(httpServer, {
   cors: {
     origin: process.env.NODE_ENV === 'production' 
-      ? 'https://kaption.live' 
+      ? ['https://app.kaption.live', 'https://kaption.live'] 
       : 'http://localhost:5173',
     methods: ['GET', 'POST']
   }

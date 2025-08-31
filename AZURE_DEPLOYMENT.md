@@ -192,7 +192,7 @@ az webapp config appsettings set \
 - `JWT_SECRET`: Random 32+ character secret for JWT tokens
 - `NODE_ENV`: Set to "production"
 - `PORT`: Set to "80" for Azure
-- `VITE_APP_URL`: Your Azure app URL (e.g., https://kaption-live-app.azurewebsites.net)
+- `VITE_APP_URL`: Your custom domain URL (https://app.kaption.live)
 
 ## 🚀 Quick Deploy Commands
 
